@@ -27,7 +27,7 @@ let botState = {
 };
 
 // Health check endpoint for monitoring
-app.get("/", (req, res) => {
+app.get('/', (req, res) => {
   res.send(`
     <!DOCTYPE html>
     <html lang="en">
@@ -35,248 +35,226 @@ app.get("/", (req, res) => {
         <title>${config.name} Dashboard</title>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" media="print" onload="this.media='all'"
+              href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
         <style>
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-
-          :root {
-            --bg: #0f172a;
-            --container-bg: #111827;
-            --card-bg: #1f2937;
-            --accent: #2dd4bf;
-            --text-main: #f8fafc;
-            --text-dim: #94a3b8;
-          }
+          *, *::before, *::after { box-sizing: border-box; }
 
           body {
-            font-family: 'Inter', sans-serif;
-            background: var(--bg);
-            color: var(--text-main);
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
             display: flex;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
             margin: 0;
+            padding: 24px;
           }
 
-          .container {
-            background: var(--container-bg);
-            padding: 3rem 2rem;
-            border-radius: 2rem;
-            width: 420px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-            border: 1px solid #1f2937;
-            text-align: center;
-          }
+          main { width: 100%; max-width: 400px; }
 
-          h1 {
-            font-size: 1.875rem;
+          header { margin-bottom: 28px; }
+          header h1 {
+            font-size: 26px;
             font-weight: 700;
-            margin-bottom: 2.5rem;
+            color: #f0f6fc;
+            margin: 0;
+            line-height: 1.2;
+          }
+          header p {
+            font-size: 14px;
+            color: #8b949e;
+            margin: 6px 0 0;
+            line-height: 1.5;
+          }
+
+          .status-section {
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 16px;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 0.75rem;
-            color: #f1f5f9;
+            gap: 16px;
+            transition: background 0.3s, border-color 0.3s;
           }
+          .status-section.online  { background: #0d2218; border: 2px solid #238636; }
+          .status-section.offline { background: #200d0d; border: 2px solid #da3633; }
 
-          .card {
-            background: var(--card-bg);
-            border-radius: 1rem;
-            padding: 1.25rem 1.75rem;
-            margin-bottom: 1rem;
-            text-align: left;
-            border-left: 4px solid var(--accent);
-            position: relative;
-            overflow: hidden;
-            transition: transform 0.2s;
-          }
-
-          .card:hover { transform: translateX(5px); }
-
-          .label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 0.5rem;
-          }
-
-          .value {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: var(--accent);
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            text-shadow: 0 0 15px rgba(45, 212, 191, 0.3);
-          }
-
-          .dot {
-            width: 12px;
-            height: 12px;
+          .status-icon {
+            width: 44px; height: 44px;
             border-radius: 50%;
-            background: #4ade80;
-            box-shadow: 0 0 10px #4ade80;
-            display: inline-block;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            transition: background 0.3s;
           }
+          .status-icon.online  { background: #238636; }
+          .status-icon.offline { background: #da3633; }
 
-          .dot.offline {
-            background: #f87171;
-            box-shadow: 0 0 10px #f87171;
+          .status-label { font-size: 18px; font-weight: 700; line-height: 1.2; transition: color 0.3s; }
+          .status-label.online  { color: #3fb950; }
+          .status-label.offline { color: #f85149; }
+          .status-detail { font-size: 13px; color: #8b949e; margin-top: 3px; }
+
+          dl { margin: 0; }
+          .stat-card {
+            background: #161b22;
+            border: 1px solid #21262d;
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 10px;
           }
+          dt { font-size: 12px; color: #8b949e; font-weight: 600; margin-bottom: 4px; }
+          dd { margin: 0; font-size: 17px; font-weight: 600; color: #e6edf3; line-height: 1.3; }
+          .stat-detail { margin: 4px 0 0; font-size: 11px; color: #6e7681; }
 
-          .pulse {
-            animation: pulse-animation 2s infinite;
+          .controls { margin-top: 8px; }
+          .btn-grid { display: grid; gap: 10px; margin-bottom: 10px; }
+          .btn-grid-2 { grid-template-columns: 1fr 1fr; }
+
+          .btn-primary {
+            min-height: 52px; border-radius: 10px;
+            font-size: 15px; font-weight: 700;
+            cursor: pointer; letter-spacing: 0.3px;
+            transition: opacity 0.2s, filter 0.2s;
+            font-family: inherit;
           }
+          .btn-primary:hover  { filter: brightness(1.1); }
+          .btn-primary:active { opacity: 0.85; }
+          .btn-start { border: 2px solid #238636; background: #0d2218; color: #3fb950; }
+          .btn-stop  { border: 2px solid #da3633; background: #200d0d; color: #f85149; }
 
-          @keyframes pulse-animation {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
-          }
-
-          .offline.pulse {
-            animation: pulse-offline 2s infinite;
-          }
-
-          @keyframes pulse-offline {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(248, 113, 113, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(248, 113, 113, 0); }
-          }
-
-          .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.75rem;
-            background: var(--accent);
-            color: #0f172a;
-            padding: 1rem 2rem;
-            border-radius: 1rem;
-            font-weight: 700;
+          .btn-secondary {
+            min-height: 44px; border-radius: 10px;
+            border: 1px solid #21262d; background: #161b22; color: #8b949e;
+            font-size: 13px; font-weight: 500;
             text-decoration: none;
-            margin-top: 1.5rem;
-            transition: all 0.2s;
-            box-shadow: 0 0 20px rgba(45, 212, 191, 0.4);
-            width: 100%;
-            box-sizing: border-box;
+            display: flex; align-items: center; justify-content: center;
+            font-family: inherit; cursor: pointer;
+            transition: background 0.2s, color 0.2s;
           }
+          .btn-secondary:hover { background: #21262d; color: #c9d1d9; }
 
-          .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 0 30px rgba(45, 212, 191, 0.6);
-            filter: brightness(1.1);
-          }
-
-          .text-\[16px\] {
-            font-size: 16px;
-          }
-
-           .log {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.75rem;
-            background: var(--accent);
-            color: #0f172a;
-            padding: 1rem 2rem;
-            border-radius: 1rem;
-            font-weight: 700;
-            text-decoration: none;
-            margin-top: 1.5rem;
-            transition: all 0.2s;
-            box-shadow: 0 0 20px rgba(45, 212, 191, 0.4);
-            width: 100%;
-            box-sizing: border-box;
-          }
-
-          .log:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 0 30px rgba(45, 212, 191, 0.6);
-            filter: brightness(1.1);
-          }
-
-          .footer {
-            margin-top: 1.5rem;
-            font-size: 0.8125rem;
-            color: #4b5563;
-          }
+          footer { margin-top: 20px; text-align: center; }
+          footer p { font-size: 12px; color: #484f58; margin: 0; }
         </style>
       </head>
       <body>
-        <div class="container">
-          <h1>🤖 ${config.name}</h1>
+        <main role="main" aria-label="AFK Bot Dashboard">
 
-          <div class="card">
-            <div class="label">Status</div>
-            <div class="value">
-              <span id="status-dot" class="dot pulse"></span>
-              <span id="status-text">Connecting...</span>
+          <header>
+            <h1>AFK Bot Dashboard</h1>
+            <p>Minecraft server bot &middot; Live status</p>
+          </header>
+
+          <section
+            id="status-section"
+            role="status"
+            aria-live="polite"
+            aria-label="Bot connection status"
+            class="status-section offline"
+          >
+            <div id="status-icon" aria-hidden="true" class="status-icon offline">&#x2717;</div>
+            <div>
+              <div id="status-label" class="status-label offline">Connecting…</div>
+              <div id="status-detail" class="status-detail">Establishing connection</div>
             </div>
-          </div>
+          </section>
 
-          <div class="card">
-            <div class="label">Uptime</div>
-            <div class="value" id="uptime-text">0h 0m 0s</div>
-          </div>
+          <section aria-label="Bot statistics">
+            <dl>
+              <div class="stat-card">
+                <dt>Uptime</dt>
+                <dd id="uptime-text">—</dd>
+                <p class="stat-detail">Time since last connection</p>
+              </div>
+              <div class="stat-card">
+                <dt>Coordinates</dt>
+                <dd id="coords-text">Searching…</dd>
+                <p class="stat-detail">Bot's current in-game position</p>
+              </div>
+              <div class="stat-card">
+                <dt>Server address</dt>
+                <dd>${config.server.ip}</dd>
+                <p class="stat-detail">Minecraft server hostname</p>
+              </div>
+            </dl>
+          </section>
 
-          <div class="card">
-            <div class="label">Coordinates</div>
-            <div class="value">
-              📍 <span id="coords-text">Searching...</span>
+          <section class="controls" aria-label="Bot controls">
+            <div class="btn-grid btn-grid-2">
+              <button class="btn-primary btn-start" onclick="startBot()" aria-label="Start bot">Start bot</button>
+              <button class="btn-primary btn-stop" onclick="stopBot()" aria-label="Stop bot">Stop bot</button>
             </div>
-          </div>
+            <div class="btn-grid btn-grid-2">
+              <a href="/tutorial" class="btn-secondary" aria-label="View setup guide">Setup guide</a>
+              <a href="/logs" class="btn-secondary" aria-label="View bot logs">View logs</a>
+            </div>
+          </section>
 
-          <div class="card">
-            <div class="label">Server</div>
-            <div class="value" style="font-size: 1.1rem; color: #5eead4;">${config.server.ip}</div>
-          </div>
+          <footer>
+            <p>Status updates every 5 seconds</p>
+          </footer>
 
-          <a href="/tutorial" class="btn text-[16px]">📘 View Setup Guide</a>
-          <a href="/logs" class="log">📜 View Logs</a>
-          <button onclick="startBot()" class="btn text-[16px]">🟢 Start</button>
-          <button onclick="stopBot()" class="btn text-[16px]">🔴 Stop</button>
-
-          <div class="footer">Auto-refreshing every 5s</div>
-        </div>
+        </main>
 
         <script>
-          const statusText = document.getElementById('status-text');
-          const statusDot = document.getElementById('status-dot');
-          const uptimeText = document.getElementById('uptime-text');
-          const coordsText = document.getElementById('coords-text');
-
           function formatUptime(s) {
-            const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-            return h + 'h ' + m + 'm ' + sec + 's';
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            const sec = s % 60;
+            if (h > 0) return h + 'h ' + m + 'm ' + sec + 's';
+            if (m > 0) return m + 'm ' + sec + 's';
+            return sec + ' seconds';
           }
 
           async function update() {
             try {
               const r = await fetch('/health');
               const data = await r.json();
+              const online = data.status === 'connected';
 
-              if (data.status === 'connected') {
-                statusText.innerText = 'Online & Running';
-                statusDot.className = 'dot pulse';
-              } else {
-                statusText.innerText = 'Reconnecting...';
-                statusDot.className = 'dot offline pulse';
-              }
+              const section = document.getElementById('status-section');
+              const icon    = document.getElementById('status-icon');
+              const label   = document.getElementById('status-label');
+              const detail  = document.getElementById('status-detail');
 
-              uptimeText.innerText = formatUptime(data.uptime);
+              section.className = 'status-section ' + (online ? 'online' : 'offline');
+              icon.className    = 'status-icon '    + (online ? 'online' : 'offline');
+              icon.textContent  = online ? '✓' : '✗';
+              label.className   = 'status-label '   + (online ? 'online' : 'offline');
+              label.textContent = online ? 'Connected' : 'Disconnected';
+              detail.textContent = online ? 'Bot is active on the server' : 'Attempting to reconnect';
+
+              document.getElementById('uptime-text').textContent = formatUptime(data.uptime);
 
               if (data.coords) {
-                coordsText.innerText = Math.floor(data.coords.x) + ', ' + Math.floor(data.coords.y) + ', ' + Math.floor(data.coords.z);
+                const x = Math.floor(data.coords.x);
+                const y = Math.floor(data.coords.y);
+                const z = Math.floor(data.coords.z);
+                document.getElementById('coords-text').textContent = 'X ' + x + ', Y ' + y + ', Z ' + z;
               } else {
-                coordsText.innerText = 'Searching Position...';
+                document.getElementById('coords-text').textContent = 'Searching…';
               }
             } catch (e) {
-              statusText.innerText = 'System Offline';
-              statusDot.className = 'dot offline';
+              const label = document.getElementById('status-label');
+              label.className = 'status-label offline';
+              label.textContent = 'Unreachable';
             }
+          }
+
+          async function startBot() {
+            const r = await fetch('/start', { method: 'POST' });
+            const data = await r.json();
+            alert(data.success ? 'Bot started!' : data.msg);
+            update();
+          }
+
+          async function stopBot() {
+            const r = await fetch('/stop', { method: 'POST' });
+            const data = await r.json();
+            alert(data.success ? 'Bot stopped!' : data.msg);
+            update();
           }
 
           setInterval(update, 5000);
