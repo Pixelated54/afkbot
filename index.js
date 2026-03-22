@@ -274,6 +274,20 @@ app.get('/', (req, res) => {
             }
           }
 
+          async function startBot() {
+            const r = await fetch('/start', { method: 'POST' });
+            const data = await r.json();
+            alert(data.success ? 'Bot started!' : data.msg);
+            update();
+          }
+
+          async function stopBot() {
+            const r = await fetch('/stop', { method: 'POST' });
+            const data = await r.json();
+            alert(data.success ? 'Bot stopped!' : data.msg);
+            update();
+          }
+
           setInterval(update, 5000);
           update();
         </script>
