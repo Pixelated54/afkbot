@@ -170,6 +170,10 @@ app.get("/", (req, res) => {
             filter: brightness(1.1);
           }
 
+          .text-\[16px\] {
+            font-size: 16px;
+          }
+
            .log {
             display: inline-flex;
             align-items: center;
@@ -230,10 +234,10 @@ app.get("/", (req, res) => {
             <div class="value" style="font-size: 1.1rem; color: #5eead4;">${config.server.ip}</div>
           </div>
 
-          <a href="/tutorial" class="btn">📘 View Setup Guide</a>
+          <a href="/tutorial" class="btn text-[16px]">📘 View Setup Guide</a>
           <a href="/logs" class="log">📜 View Logs</a>
-          <button onclick="startBot()" class="btn">🟢 Start</button>
-          <button onclick="stopBot()" class="btn">🔴 Stop</button>
+          <button onclick="startBot()" class="btn text-[16px]">🟢 Start</button>
+          <button onclick="stopBot()" class="btn text-[16px]">🔴 Stop</button>
 
           <div class="footer">Auto-refreshing every 5s</div>
         </div>
