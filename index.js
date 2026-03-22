@@ -731,6 +731,59 @@ app.post("/stop", (req, res) => {
   res.json({ success: true });
 });
 
+app.post("/command", express.json(), (req, res) => {
+  const cmd = (req.body.command || "").trim();
+  if (!cmd) return res.json({ success: false, msg: "Empty command." });
+
+  addLog(`[Console] > ${cmd}`);
+
+  if (cmd === "/help") {
+    const lines = [
+      "Available commands:",
+      "  /help          - Show this help message",
+      "  /pos           - Show bot's current coordinates",
+      "  /status        - Show bot connection status",
+      "  /list          - Ask server for player list",
+      "  /say <message> - Send a chat message in-game",
+      "  /<anything>    - Send any Minecraft command directly",
+      "  <text>         - Send plain chat (no slash needed)",
+    ];
+    lines.forEach((l) => addLog(`[Console] ${l}`));
+    return res.json({ success: true, msg: lines.join("\n") });
+  }
+
+  if (cmd === "/pos" || cmd === "/coords") {
+    const pos = bot && bot.entity ? bot.entity.position : null;
+    const msg = pos
+      ? `Position: X=${Math.floor(pos.x)}  Y=${Math.floor(pos.y)}  Z=${Math.floor(pos.z)}`
+      : "Position unavailable (bot not spawned).";
+    addLog(`[Console] ${msg}`);
+    return res.json({ success: true, msg });
+  }
+
+  if (cmd === "/status") {
+    const status = botState.connected ? "Connected" : "Disconnected";
+    const uptime = Math.floor((Date.now() - botState.startTime) / 1000);
+    const msg = `Status: ${status} | Uptime: ${uptime}s | Reconnects: ${botState.reconnectAttempts}`;
+    addLog(`[Console] ${msg}`);
+    return res.json({ success: true, msg });
+  }
+
+  if (!bot) {
+    addLog("[Console] Bot is not running — command not sent.");
+    return res.json({ success: false, msg: "Bot is not running." });
+  }
+
+  try {
+    bot.chat(cmd);
+    addLog(`[Console] Sent to server: ${cmd}`);
+    return res.json({ success: true, msg: `Sent: ${cmd}` });
+  } catch (err) {
+    addLog(`[Console] Error: ${err.message}`);
+    return res.json({ success: false, msg: err.message });
+  }
+});
+
 // ============================================================
 //                    END OF WEB TOOLS
 //============================================================
