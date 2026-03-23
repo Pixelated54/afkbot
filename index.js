@@ -899,9 +899,12 @@ app.post("/command", express.json(), (req, res) => {
     return res.json({ success: true, msg });
   }
 
-  if (!bot) {
-    addLog("[Console] Bot is not running — command not sent.");
-    return res.json({ success: false, msg: "Bot is not running." });
+  if (!bot || typeof bot.chat !== "function") {
+    const msg = bot
+      ? "Bot is still connecting — try again in a moment."
+      : "Bot is not running.";
+    addLog(`[Console] ${msg}`);
+    return res.json({ success: false, msg });
   }
 
   try {
@@ -1884,12 +1887,31 @@ process.on("uncaughtException", (err) => {
 });
 
 process.on("unhandledRejection", (reason) => {
+  const msg = String(reason);
   addLog(`[FATAL] Unhandled Rejection: ${reason}`);
-  botState.errors.push({
-    type: "rejection",
-    message: String(reason),
-    time: Date.now(),
-  });
+  botState.errors.push({ type: "rejection", message: msg, time: Date.now() });
+  if (botState.errors.length > 100) {
+    botState.errors = botState.errors.slice(-50);
+  }
+
+  const isNetworkError =
+    msg.includes("ETIMEDOUT") ||
+    msg.includes("ECONNRESET") ||
+    msg.includes("EPIPE") ||
+    msg.includes("ENOTFOUND") ||
+    msg.includes("timed out") ||
+    msg.includes("PartialReadError");
+
+  if (isNetworkError && !isReconnecting) {
+    addLog("[FATAL] Network rejection — triggering reconnect...");
+    clearAllIntervals();
+    botState.connected = false;
+    if (bot) {
+      try { bot.end(); } catch (_) {}
+      bot = null;
+    }
+    scheduleReconnect();
+  }
 });
 
 process.on("SIGTERM", () => {
