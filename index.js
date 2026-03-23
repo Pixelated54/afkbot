@@ -688,6 +688,53 @@ app.get("/logs", (req, res) => {
           .console-send:hover { background: #122d1a; }
           .console-send:disabled { opacity: 0.5; cursor: default; }
 
+          .console-wrap {
+            position: relative;
+          }
+
+          .cmd-suggestions {
+            display: none;
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 0; right: 0;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            z-index: 10;
+          }
+
+          .cmd-suggestions.visible { display: block; }
+
+          .cmd-item {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            padding: 9px 16px;
+            cursor: pointer;
+            transition: background 0.12s;
+            border-bottom: 1px solid #21262d;
+          }
+          .cmd-item:last-child { border-bottom: none; }
+          .cmd-item:hover, .cmd-item.active {
+            background: #21262d;
+          }
+
+          .cmd-name {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #3fb950;
+            flex-shrink: 0;
+            min-width: 90px;
+          }
+
+          .cmd-desc {
+            font-size: 12px;
+            color: #6e7681;
+          }
+
           footer { margin-top: 32px; text-align: center; }
           footer p { font-size: 12px; color: #484f58; margin: 0; }
         </style>
@@ -726,17 +773,20 @@ app.get("/logs", (req, res) => {
                   }).join("")
               }
             </div>
-            <div class="console-row">
-              <span class="console-prompt">&gt;</span>
-              <input
-                id="console-input"
-                class="console-input"
-                type="text"
-                placeholder="Type a command or message… try /help"
-                autocomplete="off"
-                spellcheck="false"
-              >
-              <button id="console-send" class="console-send">Send</button>
+            <div class="console-wrap">
+              <div class="cmd-suggestions" id="cmd-suggestions"></div>
+              <div class="console-row">
+                <span class="console-prompt">&gt;</span>
+                <input
+                  id="console-input"
+                  class="console-input"
+                  type="text"
+                  placeholder="Type / for commands, or any message…"
+                  autocomplete="off"
+                  spellcheck="false"
+                >
+                <button id="console-send" class="console-send">Send</button>
+              </div>
             </div>
           </div>
 
@@ -752,12 +802,22 @@ app.get("/logs", (req, res) => {
 
         <script>
           (function() {
-            var logBody = document.getElementById('log-body');
-            var input   = document.getElementById('console-input');
-            var sendBtn = document.getElementById('console-send');
-            var label   = document.getElementById('refresh-label');
+            var logBody  = document.getElementById('log-body');
+            var input    = document.getElementById('console-input');
+            var sendBtn  = document.getElementById('console-send');
+            var label    = document.getElementById('refresh-label');
+            var sugBox   = document.getElementById('cmd-suggestions');
             var refreshTimer = null;
             var typing = false;
+            var activeIdx = -1;
+
+            var COMMANDS = [
+              { name: '/help',   desc: 'Show all available commands' },
+              { name: '/pos',    desc: 'Show bot\'s current coordinates' },
+              { name: '/status', desc: 'Show connection status & uptime' },
+              { name: '/list',   desc: 'List players on the server' },
+              { name: '/say',    desc: 'Send a chat message in-game' },
+            ];
 
             function scrollBottom() {
               if (logBody) logBody.scrollTop = logBody.scrollHeight;
@@ -778,9 +838,89 @@ app.get("/logs", (req, res) => {
               scrollBottom();
             }
 
+            function hideSuggestions() {
+              sugBox.classList.remove('visible');
+              sugBox.innerHTML = '';
+              activeIdx = -1;
+            }
+
+            function setActive(idx) {
+              var items = sugBox.querySelectorAll('.cmd-item');
+              items.forEach(function(el, i) {
+                el.classList.toggle('active', i === idx);
+              });
+              activeIdx = idx;
+            }
+
+            function showSuggestions(val) {
+              var query = val.toLowerCase();
+              var matches = COMMANDS.filter(function(c) {
+                return c.name.startsWith(query);
+              });
+
+              if (!matches.length) { hideSuggestions(); return; }
+
+              sugBox.innerHTML = matches.map(function(c, i) {
+                return '<div class="cmd-item" data-cmd="' + c.name + '">' +
+                  '<span class="cmd-name">' + c.name + '</span>' +
+                  '<span class="cmd-desc">' + c.desc + '</span>' +
+                '</div>';
+              }).join('');
+
+              sugBox.querySelectorAll('.cmd-item').forEach(function(el) {
+                el.addEventListener('mousedown', function(e) {
+                  e.preventDefault();
+                  input.value = el.dataset.cmd + ' ';
+                  hideSuggestions();
+                  input.focus();
+                });
+              });
+
+              activeIdx = -1;
+              sugBox.classList.add('visible');
+            }
+
+            input.addEventListener('input', function() {
+              var val = input.value;
+              if (val.startsWith('/')) {
+                showSuggestions(val);
+              } else {
+                hideSuggestions();
+              }
+            });
+
+            input.addEventListener('keydown', function(e) {
+              var items = sugBox.querySelectorAll('.cmd-item');
+              if (sugBox.classList.contains('visible') && items.length) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setActive(Math.min(activeIdx + 1, items.length - 1));
+                  return;
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setActive(Math.max(activeIdx - 1, 0));
+                  return;
+                }
+                if (e.key === 'Tab' || (e.key === 'Enter' && activeIdx >= 0)) {
+                  e.preventDefault();
+                  var chosen = items[activeIdx >= 0 ? activeIdx : 0];
+                  input.value = chosen.dataset.cmd + ' ';
+                  hideSuggestions();
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  hideSuggestions();
+                  return;
+                }
+              }
+              if (e.key === 'Enter') sendCommand();
+            });
+
             function sendCommand() {
               var cmd = input.value.trim();
               if (!cmd) return;
+              hideSuggestions();
               input.value = '';
               sendBtn.disabled = true;
               appendLocalEntry('> ' + cmd, 'control');
@@ -809,9 +949,6 @@ app.get("/logs", (req, res) => {
             }
 
             sendBtn.addEventListener('click', sendCommand);
-            input.addEventListener('keydown', function(e) {
-              if (e.key === 'Enter') sendCommand();
-            });
 
             input.addEventListener('focus', function() {
               typing = true;
@@ -819,9 +956,12 @@ app.get("/logs", (req, res) => {
               label.textContent = 'Auto-refresh paused while typing';
             });
             input.addEventListener('blur', function() {
-              typing = false;
-              label.textContent = 'Auto-refreshing every 5 seconds';
-              scheduleRefresh();
+              setTimeout(function() {
+                hideSuggestions();
+                typing = false;
+                label.textContent = 'Auto-refreshing every 5 seconds';
+                scheduleRefresh();
+              }, 150);
             });
 
             scrollBottom();
