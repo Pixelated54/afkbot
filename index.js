@@ -641,6 +641,53 @@ app.get("/logs", (req, res) => {
             50% { opacity: 0.3; }
           }
 
+          .console-row {
+            display: flex;
+            align-items: center;
+            border-top: 1px solid #21262d;
+            background: #0d1117;
+            padding: 10px 18px;
+            gap: 10px;
+          }
+
+          .console-prompt {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+            color: #3fb950;
+            font-weight: 700;
+            flex-shrink: 0;
+            user-select: none;
+          }
+
+          .console-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 12.5px;
+            color: #e6edf3;
+            caret-color: #3fb950;
+          }
+
+          .console-input::placeholder { color: #484f58; }
+
+          .console-send {
+            background: #0d2218;
+            border: 1px solid #238636;
+            color: #3fb950;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.2s;
+            flex-shrink: 0;
+          }
+          .console-send:hover { background: #122d1a; }
+          .console-send:disabled { opacity: 0.5; cursor: default; }
+
           footer { margin-top: 32px; text-align: center; }
           footer p { font-size: 12px; color: #484f58; margin: 0; }
         </style>
@@ -679,11 +726,23 @@ app.get("/logs", (req, res) => {
                   }).join("")
               }
             </div>
+            <div class="console-row">
+              <span class="console-prompt">&gt;</span>
+              <input
+                id="console-input"
+                class="console-input"
+                type="text"
+                placeholder="Type a command or message… try /help"
+                autocomplete="off"
+                spellcheck="false"
+              >
+              <button id="console-send" class="console-send">Send</button>
+            </div>
           </div>
 
           <div class="refresh-bar">
             <span class="refresh-dot"></span>
-            <span>Auto-refreshing every 5 seconds</span>
+            <span id="refresh-label">Auto-refreshing every 5 seconds</span>
           </div>
 
           <footer>
@@ -693,9 +752,80 @@ app.get("/logs", (req, res) => {
 
         <script>
           (function() {
-            var body = document.getElementById('log-body');
-            if (body) body.scrollTop = body.scrollHeight;
-            setTimeout(function() { location.reload(); }, 5000);
+            var logBody = document.getElementById('log-body');
+            var input   = document.getElementById('console-input');
+            var sendBtn = document.getElementById('console-send');
+            var label   = document.getElementById('refresh-label');
+            var refreshTimer = null;
+            var typing = false;
+
+            function scrollBottom() {
+              if (logBody) logBody.scrollTop = logBody.scrollHeight;
+            }
+
+            function scheduleRefresh() {
+              clearTimeout(refreshTimer);
+              if (!typing) {
+                refreshTimer = setTimeout(function() { location.reload(); }, 5000);
+              }
+            }
+
+            function appendLocalEntry(text, cls) {
+              var span = document.createElement('span');
+              span.className = 'log-entry ' + (cls || 'control');
+              span.textContent = text;
+              logBody.appendChild(span);
+              scrollBottom();
+            }
+
+            function sendCommand() {
+              var cmd = input.value.trim();
+              if (!cmd) return;
+              input.value = '';
+              sendBtn.disabled = true;
+              appendLocalEntry('> ' + cmd, 'control');
+
+              fetch('/command', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command: cmd })
+              })
+              .then(function(r) { return r.json(); })
+              .then(function(data) {
+                if (data.msg) {
+                  data.msg.split('\\n').forEach(function(line) {
+                    appendLocalEntry(line, data.success ? 'default' : 'error');
+                  });
+                }
+              })
+              .catch(function() {
+                appendLocalEntry('Failed to send command.', 'error');
+              })
+              .finally(function() {
+                sendBtn.disabled = false;
+                input.focus();
+                scheduleRefresh();
+              });
+            }
+
+            sendBtn.addEventListener('click', sendCommand);
+            input.addEventListener('keydown', function(e) {
+              if (e.key === 'Enter') sendCommand();
+            });
+
+            input.addEventListener('focus', function() {
+              typing = true;
+              clearTimeout(refreshTimer);
+              label.textContent = 'Auto-refresh paused while typing';
+            });
+            input.addEventListener('blur', function() {
+              typing = false;
+              label.textContent = 'Auto-refreshing every 5 seconds';
+              scheduleRefresh();
+            });
+
+            scrollBottom();
+            scheduleRefresh();
           })();
         </script>
       </body>
