@@ -8,6 +8,7 @@ const config = require("./settings.json");
 const express = require("express");
 const http = require("http");
 const https = require("https");
+const net = require("net");
 
 // ============================================================
 // EXPRESS SERVER - Keep Render/Aternos alive
@@ -1205,6 +1206,24 @@ function createBot() {
   addLog(`[Bot] Creating bot instance...`);
   addLog(`[Bot] Connecting to ${config.server.ip}:${config.server.port}`);
 
+  // TCP pre-check: confirm the port is reachable before handing off to mineflayer
+  const tcpCheck = new net.Socket();
+  let tcpOk = false;
+  tcpCheck.setTimeout(8000);
+  tcpCheck.connect(config.server.port, config.server.ip, () => {
+    tcpOk = true;
+    tcpCheck.destroy();
+    addLog(`[Bot] Server port reachable — starting handshake...`);
+  });
+  tcpCheck.on("error", (err) => {
+    addLog(`[Bot] Server port unreachable (${err.code || err.message}) — server may be offline or starting up`);
+    tcpCheck.destroy();
+  });
+  tcpCheck.on("timeout", () => {
+    addLog(`[Bot] Server port check timed out — server may be sleeping`);
+    tcpCheck.destroy();
+  });
+
   try {
     // FIX: use version:false to auto-detect server version so the bot can join any server.
     // If the user explicitly sets a version in settings.json it is still respected.
@@ -1225,11 +1244,20 @@ function createBot() {
 
     bot.loadPlugin(pathfinder);
 
+    // Heartbeat: log every 30s while still waiting to spawn so the user knows the bot is alive
+    let waitSeconds = 0;
+    const connectHeartbeat = setInterval(() => {
+      if (botState.connected) { clearInterval(connectHeartbeat); return; }
+      waitSeconds += 30;
+      addLog(`[Bot] Still waiting for spawn... (${waitSeconds}s elapsed — Aternos may be starting up)`);
+    }, 30000);
+
     // FIX: connection timeout - end the old bot before reconnecting to avoid ghost bots
     clearBotTimeouts();
     connectionTimeoutId = setTimeout(() => {
+      clearInterval(connectHeartbeat);
       if (!botState.connected) {
-        addLog("[Bot] Connection timeout - no spawn received");
+        addLog("[Bot] Connection timeout - no spawn received after 90s — retrying...");
         try {
           bot.removeAllListeners();
           bot.end();
@@ -1239,7 +1267,7 @@ function createBot() {
         bot = null;
         scheduleReconnect();
       }
-    }, 150000); // 150s - Aternos servers can take 90-120s to finish spawning a player
+    }, 90000); // 90s - enough for Aternos to wake; retries keep trying until it does
 
     // FIX: guard against spawn firing twice (can happen on some servers)
     let spawnHandled = false;
@@ -1248,6 +1276,7 @@ function createBot() {
       if (spawnHandled) return;
       spawnHandled = true;
 
+      clearInterval(connectHeartbeat);
       clearBotTimeouts();
       botState.connected = true;
       botState.lastActivity = Date.now();
