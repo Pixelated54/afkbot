@@ -813,7 +813,7 @@ app.get("/logs", (req, res) => {
 
             var COMMANDS = [
               { name: '/help',   desc: 'Show all available commands' },
-              { name: '/pos',    desc: 'Show bot\'s current coordinates' },
+              { name: '/pos',    desc: "Show bot's current coordinates" },
               { name: '/status', desc: 'Show connection status & uptime' },
               { name: '/list',   desc: 'List players on the server' },
               { name: '/say',    desc: 'Send a chat message in-game' },
