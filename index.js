@@ -1246,8 +1246,9 @@ function createBot() {
 
     // Heartbeat: log every 30s while still waiting to spawn so the user knows the bot is alive
     let waitSeconds = 0;
-    const connectHeartbeat = setInterval(() => {
-      if (botState.connected) { clearInterval(connectHeartbeat); return; }
+    let connectHeartbeatId = null;
+    connectHeartbeatId = addInterval(() => {
+      if (botState.connected) { clearInterval(connectHeartbeatId); return; }
       waitSeconds += 30;
       addLog(`[Bot] Still waiting for spawn... (${waitSeconds}s elapsed — Aternos may be starting up)`);
     }, 30000);
@@ -1255,7 +1256,7 @@ function createBot() {
     // FIX: connection timeout - end the old bot before reconnecting to avoid ghost bots
     clearBotTimeouts();
     connectionTimeoutId = setTimeout(() => {
-      clearInterval(connectHeartbeat);
+      clearInterval(connectHeartbeatId);
       if (!botState.connected) {
         addLog("[Bot] Connection timeout - no spawn received after 90s — retrying...");
         try {
@@ -1276,7 +1277,7 @@ function createBot() {
       if (spawnHandled) return;
       spawnHandled = true;
 
-      clearInterval(connectHeartbeat);
+      clearInterval(connectHeartbeatId);
       clearBotTimeouts();
       botState.connected = true;
       botState.lastActivity = Date.now();
