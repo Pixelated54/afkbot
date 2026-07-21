@@ -19,7 +19,7 @@
   },
   "utils": {
     "auto-auth": {
-      "enabled": true,
+      "enabled": false,
       "password": "chalol78"
     },
     "anti-afk": {
@@ -32,7 +32,11 @@
       "repeat-delay": 120,
       "messages": [
         "I hate Niggers",
-        "I like to play Minecraft!"
+        "MCBIG EST FAT",
+        "SahurHub is the best server ever",
+        "im horny...",
+        "i love anal",
+        "im a gooner, just like you"
       ]
     },
     "chat-log": true,
@@ -59,7 +63,7 @@
   "modules": {
     "avoidMobs": true,
     "combat": true,
-    "beds": false,
+    "beds": true,
     "chat": true,
     "console-commands": true
   },
