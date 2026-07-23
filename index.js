@@ -1327,6 +1327,11 @@ function createBot() {
 
       initializeModules(bot, mcData, defaultMove);
 
+      // Disable block breaking and placing entirely
+      bot.dig = async () => { addLog("[Block] Dig blocked."); };
+      bot.placeBlock = async () => { addLog("[Block] Place blocked."); };
+      addLog("[Block] Mining and placing disabled.");
+
       // Attempt creative mode (only works if bot has OP and enabled in settings)
       setTimeout(() => {
         if (bot && botState.connected && config.server["try-creative"]) {
