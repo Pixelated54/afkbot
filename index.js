@@ -1137,6 +1137,24 @@ let reconnectTimeoutId = null;
 let connectionTimeoutId = null;
 let isReconnecting = false;
 
+// Circuit breaker: auto-restart if too many ECONNRESETs in a short window
+const econnresetTimestamps = [];
+const ECONNRESET_WINDOW_MS = 30000; // 30 seconds
+const ECONNRESET_THRESHOLD = 8;     // restart after 8 in the window
+
+function trackEconnreset() {
+  const now = Date.now();
+  econnresetTimestamps.push(now);
+  // Drop timestamps outside the window
+  while (econnresetTimestamps.length && econnresetTimestamps[0] < now - ECONNRESET_WINDOW_MS) {
+    econnresetTimestamps.shift();
+  }
+  if (econnresetTimestamps.length >= ECONNRESET_THRESHOLD) {
+    addLog(`[Circuit Breaker] ${ECONNRESET_THRESHOLD} ECONNRESETs in ${ECONNRESET_WINDOW_MS / 1000}s — restarting process for clean reload...`);
+    setTimeout(() => process.exit(1), 500);
+  }
+}
+
 function clearBotTimeouts() {
   if (reconnectTimeoutId) {
     clearTimeout(reconnectTimeoutId);
@@ -1390,6 +1408,7 @@ function createBot() {
       const msg = err.message || "";
       addLog(`[Bot] Error: ${msg}`);
       botState.errors.push({ type: "error", message: msg, time: Date.now() });
+      if (msg.includes("ECONNRESET")) trackEconnreset();
       // Don't reconnect on error - let 'end' event handle it
     });
   } catch (err) {
@@ -2030,6 +2049,7 @@ process.on("uncaughtException", (err) => {
 
   if (isNetworkError) {
     addLog("[FATAL] Known network/protocol error - recovering gracefully...");
+    if (msg.includes("ECONNRESET")) trackEconnreset();
   }
 
   // ALWAYS recover — bot must never stay disconnected
