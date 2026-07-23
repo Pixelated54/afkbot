@@ -1167,21 +1167,21 @@ function addInterval(callback, delay) {
 function getReconnectDelay() {
   if (botState.wasThrottled) {
     botState.wasThrottled = false;
-    const throttleDelay = 60000 + Math.floor(Math.random() * 60000);
+    const throttleDelay = 15000 + Math.floor(Math.random() * 5000);
     addLog(
       `[Bot] Throttle detected - using extended delay: ${throttleDelay / 1000}s`,
     );
     return throttleDelay;
   }
 
-  // FIX: read auto-reconnect-delay from settings as base delay
-  const baseDelay = config.utils["auto-reconnect-delay"] || 3000;
-  const maxDelay = config.utils["max-reconnect-delay"] || 30000;
+  // Fast reconnect: small base delay, low cap so bot gets back on quickly
+  const baseDelay = 1000;
+  const maxDelay = 8000;
   const delay = Math.min(
     baseDelay * Math.pow(2, botState.reconnectAttempts),
     maxDelay,
   );
-  const jitter = Math.floor(Math.random() * 2000);
+  const jitter = Math.floor(Math.random() * 500);
   return delay + jitter;
 }
 
@@ -1203,6 +1203,7 @@ function createBot() {
     bot = null;
   }
 
+  botState.reconnectAttempts = 0;
   addLog(`[Bot] Creating bot instance...`);
   addLog(`[Bot] Connecting to ${config.server.ip}:${config.server.port}`);
 
@@ -1258,7 +1259,7 @@ function createBot() {
     connectionTimeoutId = setTimeout(() => {
       clearInterval(connectHeartbeatId);
       if (!botState.connected) {
-        addLog("[Bot] Connection timeout - no spawn received after 90s — retrying...");
+        addLog("[Bot] Connection timeout - no spawn received after 30s — retrying...");
         try {
           bot.removeAllListeners();
           bot.end();
@@ -1268,7 +1269,7 @@ function createBot() {
         bot = null;
         scheduleReconnect();
       }
-    }, 90000); // 90s - enough for Aternos to wake; retries keep trying until it does
+    }, 30000); // 30s timeout then retry
 
     // FIX: guard against spawn firing twice (can happen on some servers)
     let spawnHandled = false;
